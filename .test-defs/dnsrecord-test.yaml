@@ -14,7 +14,7 @@ spec:
     --kubeconfig=$TM_KUBECONFIG_PATH/testmachinery.config
     --service-account="${SERVICEACCOUNT_JSON}"
 
-  image: golang:1.26
+  image: golang:1.27
   resources:
     requests:
       memory: "1Gi"
