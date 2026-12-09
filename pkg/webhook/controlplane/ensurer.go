@@ -412,7 +412,7 @@ func (e *ensurer) EnsureAdditionalUnits(_ context.Context, _ gcontext.GardenCont
 
 // EnsureAdditionalFiles ensures that additional required system files are added.
 func (e *ensurer) EnsureAdditionalFiles(_ context.Context, _ gcontext.GardenContext, newObj, _ *[]extensionsv1alpha1.File) error {
-	var permissions uint32 = 0o644
+	var permissions int32 = 0o644
 	file := extensionsv1alpha1.File{
 		Path:        "/etc/default/instance_configs.cfg",
 		Permissions: &permissions,

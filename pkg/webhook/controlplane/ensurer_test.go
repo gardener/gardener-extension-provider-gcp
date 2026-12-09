@@ -588,7 +588,7 @@ var _ = Describe("Ensurer", func() {
 			file := files[0]
 			Expect(file.Path).To(Equal("/etc/default/instance_configs.cfg"))
 			Expect(file.Permissions).ToNot(BeNil())
-			Expect(*file.Permissions).To(Equal(uint32(0o644)))
+			Expect(*file.Permissions).To(Equal(int32(0o644)))
 			Expect(file.Content.Inline).ToNot(BeNil())
 			Expect(file.Content.Inline.Data).To(ContainSubstring("[IpForwarding]"))
 			Expect(file.Content.Inline.Data).To(ContainSubstring("ip_aliases = false"))
