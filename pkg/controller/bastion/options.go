@@ -89,7 +89,7 @@ func NewOpts(ctx context.Context, bastion *extensionsv1alpha1.Bastion, cluster *
 		return nil, err
 	}
 
-	bastionVmDetails, err := extensionsbastion.GetMachineSpecFromCloudProfile(cluster.CloudProfile)
+	bastionVmDetails, err := extensionsbastion.GetMachineSpecFromCloudProfile(cluster.CloudProfile, bastion.Spec.Machine)
 	if err != nil {
 		return nil, fmt.Errorf("failed to determine VM details for bastion host: %w", err)
 	}
