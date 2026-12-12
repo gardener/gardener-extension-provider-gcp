@@ -72,14 +72,25 @@ As a first step users should configure [Workload Identity Federation](https://cl
 > kubectl -n gardener-system-public get configmap gardener-info -o yaml
 > ```
 
-In the example attribute mapping shown below all `WorkloadIdentity`s that are created in the `garden-myproj` namespace will be authenticated.
-Now that the Workload Identity Federation is configured the user should download the credential configuration file.
+In the Google Cloud console, go to **IAM & Admin → Workload Identity Pools** and click **Create pool** to open the setup wizard.
+
+![Workload Identity Federation setup wizard](images/wif-wizzard.png)
+
+In the first step, choose a name for the workload identity pool. In the second step, configure its provider. Gardener uses OIDC, so select OIDC and enter the issuer URL retrieved from the ConfigMap above.
+In the final step, configure the provider attributes. The example below uses one attribute mapping and one attribute condition.
+
+Attribute mappings define how Google Cloud derives attributes from the identity provider's token claims. In this example, we map the required `google.subject` attribute to `assertion.sub`, the subject claim in the token issued by Gardener.
+Google Cloud also supports optional attribute conditions to restrict which identities can authenticate. In this example, we restrict authentication to `WorkloadIdentity`s in the `garden-myproj` namespace by checking `google.subject` with the following condition: `google.subject.startsWith('gardener.cloud:workloadidentity:garden-myproj:')`
 
 > [!IMPORTANT]
-> If required, users can use a stricter mapping to authenticate only certain `WorkloadIdentity`s.
-> Please, refer to the [attribute mappings documentation](https://cloud.google.com/iam/docs/workload-identity-federation#mapping) for more information.
+> If required, use stricter conditions to allow only specific `WorkloadIdentity`s to authenticate.
+> Refer to the [attribute conditions documentation](https://docs.cloud.google.com/iam/docs/workload-identity-federation#conditions) for more information.
 
 ![Attribute Mapping](images/attribute_mapping.png)
+
+Once Workload Identity Federation is configured, open the pool details, select the **Connected service accounts** tab, and click **Download config** to download the credential configuration file.
+
+![Download the credential configuration file from the pool details](images/wif-download-config.png)
 
 Users should now create a Service Account that is going to be impersonated by the federated identity.
 Make sure to [enable the Google Identity and Access Management (IAM) API](https://cloud.google.com/service-usage/docs/enable-disable).
@@ -101,7 +112,7 @@ A sample of such resource is shown below:
 apiVersion: security.gardener.cloud/v1alpha1
 kind: WorkloadIdentity
 metadata:
-  name: gcp
+  name: gcp-wi
   namespace: garden-myproj
 spec:
   audiences:
@@ -126,7 +137,7 @@ spec:
 Now users should give permissions to the `WorkloadIdentity` to impersonate the Service Account.
 In order to construct the principal that will be used for impersonation retrieve the subject of the created `WorkloadIdentity`.
 ```bash
-SUBJECT=$(kubectl -n garden-myproj get workloadidentity gcp -o=jsonpath='{.status.sub}')
+SUBJECT=$(kubectl -n garden-myproj get workloadidentity gcp-wi -o=jsonpath='{.status.sub}')
 echo "principal://iam.googleapis.com/projects/<project_number>/locations/global/workloadIdentityPools/<pool_name>/subject/$SUBJECT"
 ```
 The principal template is also shown in the Google Console Workload Identity Pool UI.
@@ -141,12 +152,12 @@ As a final step create a `CredentialsBinding` referencing the GCP `WorkloadIdent
 apiVersion: security.gardener.cloud/v1alpha1
 kind: CredentialsBinding
 metadata:
-  name: gcp
+  name: gcp-cred
   namespace: garden-myproj
 credentialsRef:
   apiVersion: security.gardener.cloud/v1alpha1
   kind: WorkloadIdentity
-  name: gcp
+  name: gcp-wi
   namespace: garden-myproj
 provider:
   type: gcp
@@ -159,7 +170,7 @@ metadata:
   name: gcp
   namespace: garden-myproj
 spec:
-  credentialsBindingName: gcp
+  credentialsBindingName: gcp-cred
   ...
 ```
 
