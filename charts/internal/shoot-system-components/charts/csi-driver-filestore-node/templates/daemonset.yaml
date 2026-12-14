@@ -83,7 +83,32 @@ spec:
 
       - name: nfs-services
         image: {{ index .Values.images "csi-driver-filestore" }}
-        command: [ "/nfs_services_start.sh" ]
+        # The nfs-common init script checks for the portmapper via the local unix socket (rpcinfo -p), while
+        # nfs_services_start.sh checks via TCP on 127.0.0.1 (the pod runs with host networking). If the node
+        # already runs rpcbind (e.g. Garden Linux), the script does not start its own and nfs-common would
+        # refuse to start statd because the node's /run/rpcbind.sock is not visible in the container.
+        # The node's /run is therefore mounted read-only at /host-run (not at /run, as that would expose
+        # /run/systemd/system and make the init scripts try to execute systemctl) and the socket is linked
+        # only if it exists. Nodes without rpcbind are unaffected: the script then starts its own rpcbind.
+        command:
+          - /bin/sh
+          - -c
+          - |
+            if [ -S /host-run/rpcbind.sock ]; then
+              ln -sf /host-run/rpcbind.sock /run/rpcbind.sock
+            fi
+            exec /nfs_services_start.sh
+        volumeMounts:
+          - name: rpc-run-dir
+            mountPath: /run/rpcbind
+          - name: host-run
+            mountPath: /host-run
+            readOnly: true
+        livenessProbe:
+          exec:
+            command: [ "rpcinfo", "-T", "udp", "127.0.0.1", "100024" ]
+          initialDelaySeconds: 10
+          periodSeconds: 30
 
       - name: csi-node-driver-registrar
         image: {{ index .Values.images "csi-node-driver-registrar" }}
@@ -143,3 +168,11 @@ spec:
           hostPath:
             path: /var/lib/kubelet/plugins/{{ include "csi-driver-filestore-node.provisioner" . }}/
             type: DirectoryOrCreate
+        - name: rpc-run-dir
+          hostPath:
+            path: /run/rpcbind
+            type: DirectoryOrCreate
+        - name: host-run
+          hostPath:
+            path: /run
+            type: Directory
