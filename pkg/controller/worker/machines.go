@@ -105,6 +105,10 @@ func (w *WorkerDelegate) generateMachineConfig(ctx context.Context) error {
 		machineClasses     []map[string]interface{}
 		machineImages      []apisgcp.MachineImage
 		labelCopies        = make([]PoolLabelCopies, 0, len(w.worker.Spec.Pools))
+		// The limits are not enforced during deletion, so that Workers created before the limits were introduced can
+		// still be deleted (the machine classes are deployed again to refresh the credentials before the cleanup).
+		// The Shoot spec cannot be changed once its deletion has started, so no new oversized pools can be added.
+		enforceLimits = w.worker.DeletionTimestamp == nil
 	)
 
 	// Normalize capability definitions once at the entry point.
@@ -153,10 +157,10 @@ func (w *WorkerDelegate) generateMachineConfig(ctx context.Context) error {
 
 		// The GCP labels are rendered into the MachineClass once per disk and zone. Fail early instead of rendering
 		// a huge chart that could exhaust the memory of the extension.
-		if len(poolLabels) > MaxGCPLabels {
+		if enforceLimits && len(poolLabels) > MaxGCPLabels {
 			return fmt.Errorf("worker pool %q: %s", pool.Name, TooManyLabelsMessage(len(poolLabels)))
 		}
-		if len(pool.DataVolumes) > MaxDataVolumes {
+		if enforceLimits && len(pool.DataVolumes) > MaxDataVolumes {
 			return fmt.Errorf("worker pool %q: %s", pool.Name, TooManyDataVolumesMessage(len(pool.DataVolumes)))
 		}
 
@@ -405,8 +409,10 @@ func (w *WorkerDelegate) generateMachineConfig(ctx context.Context) error {
 
 	// The machine classes only reference the label maps so far, they are copied when the chart is rendered.
 	// Fail before rendering if the copies would become too large.
-	if err := ValidateLabelCopies(labelCopies); err != nil {
-		return err
+	if enforceLimits {
+		if err := ValidateLabelCopies(labelCopies); err != nil {
+			return err
+		}
 	}
 
 	w.machineDeployments = machineDeployments
