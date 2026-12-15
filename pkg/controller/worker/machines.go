@@ -104,6 +104,7 @@ func (w *WorkerDelegate) generateMachineConfig(ctx context.Context) error {
 		machineDeployments = worker.MachineDeployments{}
 		machineClasses     []map[string]interface{}
 		machineImages      []apisgcp.MachineImage
+		labelCopies        = make([]PoolLabelCopies, 0, len(w.worker.Spec.Pools))
 	)
 
 	// Normalize capability definitions once at the entry point.
@@ -148,7 +149,16 @@ func (w *WorkerDelegate) generateMachineConfig(ctx context.Context) error {
 			return err
 		}
 
-		poolLabels := getGcePoolLabels(w.worker, pool, w.cluster.Shoot.Status.TechnicalID)
+		poolLabels := getGCPPoolLabels(w.worker, pool, w.cluster.Shoot.Status.TechnicalID)
+
+		// The GCP labels are rendered into the MachineClass once per disk and zone. Fail early instead of rendering
+		// a huge chart that could exhaust the memory of the extension.
+		if len(poolLabels) > MaxGCPLabels {
+			return fmt.Errorf("worker pool %q: %s", pool.Name, TooManyLabelsMessage(len(poolLabels)))
+		}
+		if len(pool.DataVolumes) > MaxDataVolumes {
+			return fmt.Errorf("worker pool %q: %s", pool.Name, TooManyDataVolumesMessage(len(pool.DataVolumes)))
+		}
 
 		machineTypeFromCloudProfile := gardencorev1beta1helper.FindMachineTypeByName(w.cluster.CloudProfile.Spec.MachineTypes, pool.MachineType)
 		if machineTypeFromCloudProfile == nil {
@@ -186,6 +196,8 @@ func (w *WorkerDelegate) generateMachineConfig(ctx context.Context) error {
 			}
 			disks = append(disks, disk)
 		}
+
+		labelCopies = append(labelCopies, PoolLabelCopies{Name: pool.Name, Labels: len(poolLabels), Disks: len(disks), Zones: len(pool.Zones)})
 
 		serviceAccounts := make([]map[string]interface{}, 0)
 		if workerConfig.ServiceAccount != nil {
@@ -391,6 +403,12 @@ func (w *WorkerDelegate) generateMachineConfig(ctx context.Context) error {
 		}
 	}
 
+	// The machine classes only reference the label maps so far, they are copied when the chart is rendered.
+	// Fail before rendering if the copies would become too large.
+	if err := ValidateLabelCopies(labelCopies); err != nil {
+		return err
+	}
+
 	w.machineDeployments = machineDeployments
 	w.machineClasses = machineClasses
 	w.machineImages = machineImages
@@ -541,18 +559,18 @@ func getDataVolumeWorkerConf(volumeName string, dataVolumes []apisgcp.DataVolume
 	return apisgcp.DataVolume{}
 }
 
-func getGcePoolLabels(worker *v1alpha1.Worker, pool v1alpha1.WorkerPool, technicalID string) map[string]interface{} {
-	gceInstanceLabels := map[string]interface{}{
+func getGCPPoolLabels(worker *v1alpha1.Worker, pool v1alpha1.WorkerPool, technicalID string) map[string]interface{} {
+	gcpLabels := map[string]interface{}{
 		"name": SanitizeGcpLabelValue(worker.Name),
 		// Add shoot id to keep consistency with the label added to all disks by the csi-driver
 		"k8s-cluster-name": SanitizeGcpLabelValue(technicalID),
 	}
 	for k, v := range pool.Labels {
 		if label := SanitizeGcpLabel(k); label != "" {
-			gceInstanceLabels[label] = SanitizeGcpLabelValue(v)
+			gcpLabels[label] = SanitizeGcpLabelValue(v)
 		}
 	}
-	return gceInstanceLabels
+	return gcpLabels
 }
 
 func initializeCapacity(capacityList corev1.ResourceList, gpuCount int32) corev1.ResourceList {
