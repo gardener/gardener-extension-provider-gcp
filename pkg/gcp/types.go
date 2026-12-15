@@ -19,8 +19,6 @@ const (
 	CloudControllerManagerImageName = "cloud-controller-manager"
 	// IngressGCEImageName is the name of the ingress-gce image.
 	IngressGCEImageName = "ingress-gce"
-	// DefaultHTTPBackendImageName is the name of the default-http-backend image.
-	DefaultHTTPBackendImageName = "ingress-default-backend"
 	// CSIDriverImageName is the name of the csi-driver image.
 	CSIDriverImageName = "csi-driver"
 	// CSIFilestoreDriverImageName is the name of the csi-filestore-driver image.
