@@ -547,9 +547,6 @@ var _ = Describe("ValuesProvider", func() {
 				gcp.CSIFilestoreNodeName: map[string]interface{}{
 					"enabled": false,
 				},
-				"default-http-backend": map[string]interface{}{
-					"enabled": IsDualStackEnabled(cluster.Shoot.Spec.Networking, cluster.Shoot.Status.Networking),
-				},
 				"calico-mutating-admission-policy": map[string]interface{}{
 					"enabled": false,
 				},

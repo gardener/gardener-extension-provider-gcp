@@ -240,21 +240,6 @@ var (
 				},
 			},
 			{
-				Name: "default-http-backend",
-				Images: []string{
-					gcp.DefaultHTTPBackendImageName,
-				},
-				Objects: []*chart.Object{
-					{Type: &appsv1.Deployment{}, Name: "l7-default-backend"},
-					{Type: &corev1.Service{}, Name: "default-http-backend"},
-					{Type: &corev1.ServiceAccount{}, Name: "glbc"},
-					{Type: &rbacv1.Role{}, Name: "system:controller:glbc"},
-					{Type: &rbacv1.RoleBinding{}, Name: "system:controller:glbc"},
-					{Type: &rbacv1.ClusterRole{}, Name: "system:controller:glbc"},
-					{Type: &rbacv1.ClusterRoleBinding{}, Name: "system:controller:glbc"},
-				},
-			},
-			{
 				Name: "calico-mutating-admission-policy",
 				Objects: []*chart.Object{
 					{Type: &admissionregistrationv1alpha1.MutatingAdmissionPolicy{}, Name: "block-calico-network-unavailable"},
@@ -420,9 +405,6 @@ func (vp *valuesProvider) GetControlPlaneShootChartValues(
 		},
 		gcp.CSIFilestoreNodeName: map[string]interface{}{
 			"enabled": isCSIFilestoreEnabled(cpConfig),
-		},
-		"default-http-backend": map[string]interface{}{
-			"enabled": IsDualStackEnabled(cluster.Shoot.Spec.Networking, nil),
 		},
 		"calico-mutating-admission-policy": calicoMutatingAdmissionPolicyValues,
 	}, nil

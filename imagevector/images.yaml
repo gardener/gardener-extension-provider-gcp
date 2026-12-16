@@ -236,21 +236,6 @@ images:
       integrity_requirement: high
       availability_requirement: low
     signing: false
-- name: ingress-default-backend
-  sourceRepository: github.com/gardener/ingress-default-backend
-  repository: europe-docker.pkg.dev/gardener-project/releases/gardener/ingress-default-backend
-  tag: 0.28.0
-  labels:
-  - name: gardener.cloud/cve-categorisation
-    value:
-      network_exposure: private
-      authentication_enforced: false
-      user_interaction: end-user
-      confidentiality_requirement: none
-      integrity_requirement: none
-      availability_requirement: none
-      comment: Show static page when no path is found
-    signing: false
 # fork of github.com/kubernetes/ingress-gce to be able to build the images ourselves
 - name: ingress-gce
   sourceRepository: github.com/gardener/ingress-gce
