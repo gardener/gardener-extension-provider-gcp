@@ -16,6 +16,12 @@ var _ = Describe("Firewall Rules", func() {
 			Expect(isEquivalent(s1, s2)).To(BeFalse())
 			Expect(isEquivalent(s1, s3)).To(BeTrue())
 		})
+
+		It("Should respect element multiplicity", func() {
+			Expect(isEquivalent([]string{"a", "a"}, []string{"a", "b"})).To(BeFalse())
+			Expect(isEquivalent([]string{"a", "b"}, []string{"a", "a"})).To(BeFalse())
+			Expect(isEquivalent([]string{"a", "a", "b"}, []string{"b", "a", "a"})).To(BeTrue())
+		})
 	})
 
 	var baseRule, newRule *compute.Firewall
@@ -57,6 +63,16 @@ var _ = Describe("Firewall Rules", func() {
 				},
 			}
 			Expect(shouldPatchFirewallRule(baseRule, newRule)).To(BeTrue())
+		})
+
+		It("Should detect a current rule padded with duplicates", func() {
+			current := setupFirewall()
+			current.Allowed = []*compute.FirewallAllowed{baseRule.Allowed[0], baseRule.Allowed[0]}
+			Expect(shouldPatchFirewallRule(baseRule, current)).To(BeTrue())
+
+			current = setupFirewall()
+			current.TargetTags = []string{"barfoo", "barfoo"}
+			Expect(shouldPatchFirewallRule(baseRule, current)).To(BeTrue())
 		})
 
 		It("Should detect changes to 'Direction'", func() {
