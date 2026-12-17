@@ -476,6 +476,17 @@ var _ = Describe("#ValidateWorkerConfig", func() {
 		}))))
 	})
 
+	It("should forbid min CPU platform containing non-space whitespace", func() {
+		workerConfig.MinCpuPlatform = ptr.To("Intel\nHaswell")
+		errorList := ValidateWorkerConfig(workerConfig, nil, nil, nilPath)
+
+		Expect(errorList).To(ConsistOf(PointTo(MatchFields(IgnoreExtras, Fields{
+			"Type":   Equal(field.ErrorTypeInvalid),
+			"Field":  Equal("minCpuPlatform"),
+			"Detail": Equal(fmt.Sprintf("does not match expected regex %s", MinCPUsPlatformRegex)),
+		}))))
+	})
+
 	It("should not fail for WorkerConfig NodeTemplate with empty capacity", func() {
 		errorList := ValidateWorkerConfig(apisgcp.WorkerConfig{
 			NodeTemplate: &extensionsv1alpha1.NodeTemplate{
