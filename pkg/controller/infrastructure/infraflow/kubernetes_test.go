@@ -7,11 +7,13 @@ package infraflow
 import (
 	"context"
 	"fmt"
+	"net/http"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"go.uber.org/mock/gomock"
 	"google.golang.org/api/compute/v1"
+	"google.golang.org/api/googleapi"
 
 	gcpclient "github.com/gardener/gardener-extension-provider-gcp/pkg/gcp/client"
 	mockgcpclient "github.com/gardener/gardener-extension-provider-gcp/pkg/gcp/client/mock"
@@ -24,105 +26,142 @@ var _ = Describe("Infrastructure", func() {
 		ctrl = gomock.NewController(GinkgoT())
 	})
 
-	Describe("#ListKubernetesFirewalls", func() {
-		It("should list all kubernetes related firewall names", func() {
-			var (
-				ctx                     = context.TODO()
-				network                 = "bar"
-				shootSeedNamespace      = "shoot--foobar--gcp"
-				otherShootSeedNamespace = "shoot--foo--other"
-
-				k8sFirewallName   = fmt.Sprintf("%sbar-fw", KubernetesFirewallNamePrefix)
-				shootFirewallName = fmt.Sprintf("%sbar-fw", shootSeedNamespace)
-
-				otherK8SFirewallName   = fmt.Sprintf("%sother-fw", KubernetesFirewallNamePrefix)
-				otherShootFirewallName = fmt.Sprintf("%sother-fw", otherShootSeedNamespace)
-
-				firewalls = []*compute.Firewall{
-					{Name: k8sFirewallName, Network: network, TargetTags: []string{shootSeedNamespace}},
-					{Name: shootFirewallName, Network: network},
-					{Name: otherK8SFirewallName, Network: network, TargetTags: []string{otherShootSeedNamespace}},
-					{Name: otherShootFirewallName, Network: network},
-				}
-
-				expectedResult = []*compute.Firewall{
-					{Name: k8sFirewallName, Network: network, TargetTags: []string{shootSeedNamespace}},
-					{Name: shootFirewallName, Network: network},
-				}
-
-				client = mockgcpclient.NewMockComputeClient(ctrl)
-			)
-
-			client.EXPECT().ListFirewallRules(ctx, gomock.AssignableToTypeOf(gcpclient.FirewallListOpts{})).
-				DoAndReturn(func(_ context.Context, _ gcpclient.FirewallListOpts) ([]*compute.Firewall, error) {
-					var result []*compute.Firewall
-					opts := CreateFirewallListOpts(network, shootSeedNamespace)
-					for _, rule := range firewalls {
-						if opts.ClientFilter(rule) {
-							result = append(result, rule)
-						}
-					}
-					return result, nil
-				})
-
-			actual, err := ListKubernetesFirewalls(ctx, client, network, shootSeedNamespace)
-
-			Expect(err).NotTo(HaveOccurred())
-			Expect(actual).To(Equal(expectedResult))
-		})
-	})
-
 	Describe("#ListKubernetesRoutes", func() {
-		It("should list all kubernetes related route names with the shoot namespace as prefix", func() {
-			var (
-				ctx                     = context.TODO()
-				projectID               = "foo"
-				network                 = "bar"
-				shootSeedNamespace      = "shoot--foobar--gcp"
-				otherShootSeedNamespace = "shoot--foo--other"
+		const (
+			projectID          = "foo"
+			network            = "bar"
+			shootSeedNamespace = "shoot--proj--prod"
+			// shoot in the same project whose namespace has shootSeedNamespace as prefix
+			prefixShootSeedNamespace = "shoot--proj--prod-2"
+		)
 
-				routeName      = fmt.Sprintf("%s-2690fa98-450f-11e9-8ebe-ce2a79d67b14", shootSeedNamespace)
-				otherRouteName = fmt.Sprintf("%s-4123f123-4351-6234-91ee-asd3612op412", otherShootSeedNamespace)
+		var (
+			ctx    context.Context
+			client *mockgcpclient.MockComputeClient
+		)
 
-				nextHopInstance = fmt.Sprintf("https://www.googleapis.com/compute/v1/projects/%s/zones/zone-id/instances/%s-worker-tqba1-z1-7b74dd4b94-nsplm",
-					projectID,
-					shootSeedNamespace,
-				)
-				otherNextHopInstance = fmt.Sprintf("https://www.googleapis.com/compute/v1/projects/%s/zones/zone-id/instances/%s-worker-tqba1-z1-7b74dd4b94-nsplm",
-					projectID,
-					otherShootSeedNamespace,
-				)
+		BeforeEach(func() {
+			ctx = context.TODO()
+			client = mockgcpclient.NewMockComputeClient(ctrl)
+		})
 
-				routes = []*compute.Route{
-					{Name: routeName, Network: network, NextHopInstance: nextHopInstance},
-					{Name: otherRouteName, Network: network, NextHopInstance: otherNextHopInstance},
-					{Name: otherRouteName, Network: network},
-				}
-
-				expectedResult = []*compute.Route{
-					{Name: routeName, Network: network, NextHopInstance: nextHopInstance},
-				}
-
-				client = mockgcpclient.NewMockComputeClient(ctrl)
-			)
-
+		instanceURL := func(name string) string {
+			return fmt.Sprintf("https://www.googleapis.com/compute/v1/projects/%s/zones/zone-a/instances/%s", projectID, name)
+		}
+		route := func(name, instance string) *compute.Route {
+			return &compute.Route{Name: name, Network: network, NextHopInstance: instanceURL(instance)}
+		}
+		expectListRoutes := func(routes ...*compute.Route) {
 			client.EXPECT().ListRoutes(ctx, gomock.AssignableToTypeOf(gcpclient.RouteListOpts{})).
-				DoAndReturn(func(_ context.Context, _ gcpclient.RouteListOpts) ([]*compute.Route, error) {
+				DoAndReturn(func(_ context.Context, opts gcpclient.RouteListOpts) ([]*compute.Route, error) {
+					Expect(opts.Filter).To(Equal(`network eq ".*(bar).*"`))
 					var result []*compute.Route
-					opts := CreateRoutesListOpts(network, shootSeedNamespace)
-					for _, rule := range routes {
-						if opts.ClientFilter(rule) {
-							result = append(result, rule)
+					for _, r := range routes {
+						if opts.ClientFilter(r) {
+							result = append(result, r)
 						}
 					}
 					return result, nil
 				})
+		}
+		instance := func(name, technicalID string) *compute.Instance {
+			return &compute.Instance{Name: name, Tags: &compute.Tags{Items: []string{technicalID, ClusterTag(technicalID), "kubernetes-io-role-node"}}}
+		}
+
+		It("should only return routes whose next hop instance belongs to the shoot", func() {
+			var (
+				ownInstance    = shootSeedNamespace + "-worker-z1-abc"
+				prefixInstance = prefixShootSeedNamespace + "-worker-z1-abc"
+				otherInstance  = "shoot--foo--other-worker-z1-abc"
+
+				ownRoute    = route("shoot--proj--prod-uid1", ownInstance)
+				prefixRoute = route("shoot--proj--prod-2-uid2", prefixInstance)
+				otherRoute  = route("shoot--foo--other-uid3", otherInstance)
+			)
+
+			expectListRoutes(ownRoute, prefixRoute, otherRoute, &compute.Route{Name: "shoot--proj--prod-uid4", Network: network})
+			client.EXPECT().GetInstance(ctx, "zone-a", ownInstance).Return(instance(ownInstance, shootSeedNamespace), nil)
+			client.EXPECT().GetInstance(ctx, "zone-a", prefixInstance).Return(instance(prefixInstance, prefixShootSeedNamespace), nil)
 
 			actual, err := ListKubernetesRoutes(ctx, client, network, shootSeedNamespace)
 
 			Expect(err).NotTo(HaveOccurred())
-			Expect(actual).To(Equal(expectedResult))
+			Expect(actual).To(ConsistOf(ownRoute))
 		})
+
+		It("should return routes whose next hop instance does not exist anymore", func() {
+			goneRoute := route("shoot--proj--prod-uid1", shootSeedNamespace+"-worker-z1-gone")
+
+			expectListRoutes(goneRoute)
+			client.EXPECT().GetInstance(ctx, "zone-a", shootSeedNamespace+"-worker-z1-gone").
+				Return(nil, &googleapi.Error{Code: http.StatusNotFound})
+
+			actual, err := ListKubernetesRoutes(ctx, client, network, shootSeedNamespace)
+
+			Expect(err).NotTo(HaveOccurred())
+			Expect(actual).To(ConsistOf(goneRoute))
+		})
+
+		It("should not return routes whose next hop instance has no tags", func() {
+			untaggedInstance := shootSeedNamespace + "-worker-z1-abc"
+
+			expectListRoutes(route("shoot--proj--prod-uid1", untaggedInstance))
+			client.EXPECT().GetInstance(ctx, "zone-a", untaggedInstance).Return(&compute.Instance{Name: untaggedInstance}, nil)
+
+			actual, err := ListKubernetesRoutes(ctx, client, network, shootSeedNamespace)
+
+			Expect(err).NotTo(HaveOccurred())
+			Expect(actual).To(BeEmpty())
+		})
+
+		It("should fail if the next hop instance cannot be retrieved", func() {
+			ownInstance := shootSeedNamespace + "-worker-z1-abc"
+
+			expectListRoutes(route("shoot--proj--prod-uid1", ownInstance))
+			client.EXPECT().GetInstance(ctx, "zone-a", ownInstance).Return(nil, &googleapi.Error{Code: http.StatusForbidden})
+
+			_, err := ListKubernetesRoutes(ctx, client, network, shootSeedNamespace)
+
+			Expect(err).To(HaveOccurred())
+		})
+	})
+
+	Describe("#CreateRoutesListOpts", func() {
+		const (
+			network            = "bar"
+			shootSeedNamespace = "shoot--proj--prod"
+		)
+
+		instanceURL := func(name string) string {
+			return "https://www.googleapis.com/compute/v1/projects/foo/zones/zone-id/instances/" + name
+		}
+		networkURL := func(name string) string {
+			return "https://www.googleapis.com/compute/v1/projects/foo/global/networks/" + name
+		}
+
+		DescribeTable("should only match routes of the given shoot in the given network",
+			func(route *compute.Route, matcher OmegaMatcher) {
+				Expect(CreateRoutesListOpts(network, shootSeedNamespace).ClientFilter(route)).To(matcher)
+			},
+			Entry("own route",
+				&compute.Route{Name: "shoot--proj--prod-uid", Network: networkURL(network), NextHopInstance: instanceURL(shootSeedNamespace + "-worker-z1-abc")},
+				BeTrue()),
+			Entry("own route with truncated cluster name in route name",
+				&compute.Route{Name: "shoot--proj--pr-uid", Network: networkURL(network), NextHopInstance: instanceURL(shootSeedNamespace + "-worker-z1-abc")},
+				BeTrue()),
+			Entry("route of shoot whose namespace has this namespace as prefix without delimiter",
+				&compute.Route{Name: "shoot--proj--production-uid", Network: networkURL(network), NextHopInstance: instanceURL("shoot--proj--production-worker-z1-abc")},
+				BeFalse()),
+			Entry("route in network whose name has the network name as suffix",
+				&compute.Route{Name: "shoot--proj--prod-uid", Network: networkURL("foo" + network), NextHopInstance: instanceURL(shootSeedNamespace + "-worker-z1-abc")},
+				BeFalse()),
+			Entry("route without shoot prefix",
+				&compute.Route{Name: "default-route", Network: networkURL(network), NextHopInstance: instanceURL(shootSeedNamespace + "-worker-z1-abc")},
+				BeFalse()),
+			Entry("route without next hop instance",
+				&compute.Route{Name: "shoot--proj--prod-uid", Network: networkURL(network)},
+				BeFalse()),
+		)
 	})
 
 	Describe("#DeleteFirewalls", func() {
