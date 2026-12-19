@@ -28,14 +28,14 @@ nodeTemplate:
   virtualCapacity:
 {{ toYaml $machineClass.nodeTemplate.virtualCapacity | indent 4 }}
   {{- end }}
-  instanceType: {{ $machineClass.nodeTemplate.instanceType }}
-  region: {{ $machineClass.nodeTemplate.region }}
-  zone: {{ $machineClass.nodeTemplate.zone }}
+  instanceType: {{ $machineClass.nodeTemplate.instanceType | quote }}
+  region: {{ $machineClass.nodeTemplate.region | quote }}
+  zone: {{ $machineClass.nodeTemplate.zone | quote }}
 {{- end }}
 providerSpec:
   canIpForward: {{ $machineClass.canIpForward }}
   deletionProtection: {{ $machineClass.deletionProtection }}
-  description: {{ $machineClass.description }}
+  description: {{ $machineClass.description | quote }}
   disks: {{- toYaml $machineClass.disks | nindent 2 }}
 {{- if $machineClass.gpu }}
   gpu: {{- toYaml $machineClass.gpu | nindent 4 }}
@@ -43,12 +43,12 @@ providerSpec:
 {{- if $machineClass.labels }}
   labels: {{- toYaml $machineClass.labels | nindent 4 }}
 {{- end }}
-  machineType: {{ $machineClass.machineType }}
+  machineType: {{ $machineClass.machineType | quote }}
 {{- if $machineClass.metadata }}
   metadata: {{- toYaml $machineClass.metadata | nindent 2 }}
 {{- end }}
 {{- if $machineClass.minCpuPlatform }}
-  minCpuPlatform: {{ $machineClass.minCpuPlatform }}
+  minCpuPlatform: {{ $machineClass.minCpuPlatform | quote }}
 {{- end }}
 {{- if $machineClass.advancedMachineFeatures }}
   advancedMachineFeatures: {{- toYaml $machineClass.advancedMachineFeatures | nindent 4 }}
@@ -64,8 +64,8 @@ providerSpec:
 {{- if $machineClass.tags }}
   tags: {{- toYaml $machineClass.tags | nindent 2 }}
 {{- end }}
-  region: {{ $machineClass.region }}
-  zone: {{ $machineClass.zone }}
+  region: {{ $machineClass.region | quote }}
+  zone: {{ $machineClass.zone | quote }}
 secretRef:
   name: {{ $machineClass.name }}
   namespace: {{ $.Release.Namespace }}
