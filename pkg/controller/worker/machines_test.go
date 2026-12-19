@@ -1113,6 +1113,38 @@ var _ = Describe("Machines", func() {
 				Expect(result).To(BeNil())
 			})
 
+			It("should fail because a worker pool has too many labels", func() {
+				w.Spec.Pools[0].Labels = tooManyLabels()
+
+				workerDelegate, _ = NewWorkerDelegate(c, scheme, chartApplier, "", w, cluster)
+
+				result, err := workerDelegate.GenerateMachineDeployments(ctx)
+				Expect(err).To(MatchError(ContainSubstring("worker pool %q", w.Spec.Pools[0].Name)))
+				Expect(result).To(BeNil())
+			})
+
+			It("should fail because a worker pool has too many data volumes", func() {
+				w.Spec.Pools[0].DataVolumes = tooManyDataVolumes(w.Spec.Pools[0].DataVolumes[0])
+
+				workerDelegate, _ = NewWorkerDelegate(c, scheme, chartApplier, "", w, cluster)
+
+				result, err := workerDelegate.GenerateMachineDeployments(ctx)
+				Expect(err).To(MatchError(ContainSubstring("worker pool %q", w.Spec.Pools[0].Name)))
+				Expect(result).To(BeNil())
+			})
+
+			It("should not enforce the limits when the worker is being deleted", func() {
+				w.Spec.Pools[0].Labels = tooManyLabels()
+				w.Spec.Pools[0].DataVolumes = tooManyDataVolumes(w.Spec.Pools[0].DataVolumes[0])
+				w.DeletionTimestamp = &metav1.Time{Time: time.Now()}
+
+				workerDelegate, _ = NewWorkerDelegate(c, scheme, chartApplier, "", w, cluster)
+
+				result, err := workerDelegate.GenerateMachineDeployments(ctx)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(result).NotTo(BeEmpty())
+			})
+
 			It("should set expected machineControllerManager settings on machine deployment", func() {
 				testDrainTimeout := metav1.Duration{Duration: 10 * time.Minute}
 				testHealthTimeout := metav1.Duration{Duration: 20 * time.Minute}
@@ -1622,4 +1654,22 @@ func decodePoolProviderConfig(decoder runtime.Decoder, pool extensionsv1alpha1.W
 		}
 	}
 	return
+}
+
+func tooManyLabels() map[string]string {
+	labels := make(map[string]string, MaxGCPLabels+1)
+	for i := range MaxGCPLabels + 1 {
+		labels[fmt.Sprintf("label-%d", i)] = "value"
+	}
+	return labels
+}
+
+func tooManyDataVolumes(template extensionsv1alpha1.DataVolume) []extensionsv1alpha1.DataVolume {
+	volumes := make([]extensionsv1alpha1.DataVolume, 0, MaxDataVolumes+1)
+	for i := range MaxDataVolumes + 1 {
+		volume := template
+		volume.Name = fmt.Sprintf("data-volume-%d", i)
+		volumes = append(volumes, volume)
+	}
+	return volumes
 }
