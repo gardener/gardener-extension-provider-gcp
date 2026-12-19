@@ -27,8 +27,8 @@ var _ = Describe("Service Account", func() {
 	BeforeEach(func() {
 		projectID = "project"
 		email = "email"
-		credentialsConfigData = []byte(fmt.Sprintf(`{"project_id": "%s", "client_email": "%s"}`, projectID, email))
-		credentialsConfig = &CredentialsConfig{ProjectID: projectID, Email: email, Raw: credentialsConfigData}
+		credentialsConfigData = []byte(fmt.Sprintf(`{"type": "service_account", "project_id": "%s", "client_email": "%s"}`, projectID, email))
+		credentialsConfig = &CredentialsConfig{ProjectID: projectID, Email: email, Type: ServiceAccountCredentialType, Raw: credentialsConfigData}
 		secret = &corev1.Secret{
 			Data: map[string][]byte{
 				ServiceAccountJSONField: credentialsConfigData,
@@ -82,6 +82,24 @@ var _ = Describe("Service Account", func() {
 			actual, err := getCredentialsConfigFromSecret(secret)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(actual.Raw).To(Equal(credentialsConfigData))
+		})
+
+		It("should reject an external account config in the secret service account field", func() {
+			secret := &corev1.Secret{Data: map[string][]byte{
+				ServiceAccountJSONField: []byte(`{"type":"external_account","audience":"foo","subject_token_type":"urn:ietf:params:oauth:token-type:jwt","token_url":"https://sts.example.com/v1/token","credential_source":{"url":"https://example.com/subject-token"}}`),
+			}}
+
+			_, err := getCredentialsConfigFromSecret(secret)
+			Expect(err).To(MatchError(ContainSubstring(`unsupported credential type "external_account" in "serviceaccount.json" field`)))
+		})
+
+		It("should reject a config without type in the secret service account field", func() {
+			secret := &corev1.Secret{Data: map[string][]byte{
+				ServiceAccountJSONField: []byte(`{"project_id": "foo", "client_email": "bar"}`),
+			}}
+
+			_, err := getCredentialsConfigFromSecret(secret)
+			Expect(err).To(MatchError(ContainSubstring(`unsupported credential type "" in "serviceaccount.json" field`)))
 		})
 
 		It("should read the credentials config data from the secret credentials config field", func() {
