@@ -17,6 +17,9 @@ Worker node VMs receive labels from two sources: fixed labels set by the extensi
 
 All labels configured in the worker pool's `.spec.pools[].labels` field are propagated to the corresponding VM instances after sanitization (see [Label Sanitization](#label-sanitization) below).
 
+Note that these are the labels of the `Worker` resource, which contain the labels specified in the Shoot's `.spec.provider.workers[].labels` plus the node labels managed by Gardener, e.g. `node.kubernetes.io/role`, `kubernetes.io/arch`, `worker.gardener.cloud/pool` or `worker.gardener.cloud/cri-name`.
+See the [`Worker` resource contract](https://github.com/gardener/gardener/blob/master/docs/extensions/resources/worker.md) for an example, and [`NodeLabelsForWorkerPool`](https://github.com/gardener/gardener/blob/v1.156.0/pkg/utils/gardener/shoot.go#L167-L199) for the complete list of labels added by Gardener.
+
 ### VM Network Tags
 
 In addition to labels, GCP VM network tags are set on worker node instances. Network tags are used by GCP firewall rules to control traffic.
@@ -30,6 +33,16 @@ In addition to labels, GCP VM network tags are set on worker node instances. Net
 ### Disks
 
 Boot volumes and data volumes attached to worker nodes receive the same labels as the VM instance they are attached to (i.e., the fixed labels and sanitized worker pool labels described above).
+
+### Limits
+
+Because the labels of a worker pool are copied onto every disk and into the `MachineClass` of every zone, the following limits are enforced, both when a Shoot is created or updated and when the `Worker` is reconciled:
+
+| Limit | Value | Reason |
+|---|---|---|
+| GCP labels per worker pool | 64 | GCP allows at most 64 labels per resource. The count includes the user-specified labels, the node labels managed by Gardener and the 2 fixed labels, after sanitization. The number of labels managed by Gardener depends on the worker pool configuration (e.g. the CRI and container runtimes) and the Gardener version, so the number of labels left for the user varies. The validation computes the actual set of labels for each worker pool. |
+| Data volumes per worker pool | 127 | GCP allows at most 128 persistent disks per instance, including the boot disk. |
+| Label copies of all worker pools | 100,000 | Sum over all worker pools of `labels × (disks + 1) × zones`. This bounds the size of the rendered `MachineClass` resources. Four worker pools using the maximum number of labels and data volumes in three zones stay within this limit. |
 
 ## Bastion Instances
 
