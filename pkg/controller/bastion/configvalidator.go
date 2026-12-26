@@ -71,21 +71,19 @@ func (c *configValidator) Validate(ctx context.Context, bastion *extensionsv1alp
 }
 
 func getInfrastructureStatus(ctx context.Context, reader client.Reader, cluster *extensions.Cluster) (*gcp.InfrastructureStatus, string, error) {
-	var infrastructureStatus *gcp.InfrastructureStatus
 	var nodeSubnet string
 
-	worker := &extensionsv1alpha1.Worker{}
-
-	err := reader.Get(ctx, client.ObjectKey{Namespace: cluster.ObjectMeta.Name, Name: cluster.Shoot.Name}, worker)
-	if err != nil {
+	infrastructure := &extensionsv1alpha1.Infrastructure{}
+	if err := reader.Get(ctx, client.ObjectKey{Namespace: cluster.ObjectMeta.Name, Name: cluster.Shoot.Name}, infrastructure); err != nil {
 		return nil, "", err
 	}
 
-	if worker == nil || worker.Spec.InfrastructureProviderStatus == nil {
-		return nil, "", errors.New("infrastructure provider status must be not empty for worker")
+	if infrastructure.Status.ProviderStatus == nil {
+		return nil, "", errors.New("infrastructure provider status must be not empty")
 	}
 
-	if infrastructureStatus, err = helper.InfrastructureStatusFromRaw(worker.Spec.InfrastructureProviderStatus); err != nil {
+	infrastructureStatus, err := helper.InfrastructureStatusFromRaw(infrastructure.Status.ProviderStatus)
+	if err != nil {
 		return nil, "", err
 	}
 
