@@ -1,0 +1,25 @@
+ocm:
+  component_name: github.com/gardener/machine-controller-manager-provider-gcp
+  component_version: v0.30.0
+release_notes:
+- audience: user
+  author:
+    hostname: github.com
+    type: githubUser
+    username: aaronfern
+  category: improvement
+  contents: Update dockerfile base image to debian13
+  mimetype: text/markdown
+  reference: '[#247](https://github.com/gardener/machine-controller-manager-provider-gcp/pull/247)'
+  type: standard
+- audience: operator
+  author:
+    hostname: github.com
+    type: githubUser
+    username: elankath
+  category: other
+  contents: Metadata keys startup-script, startup-script-url and ssh-keys are now
+    blocked in provider spec validation, in addition to the existing user-data restriction.
+  mimetype: text/markdown
+  reference: '[#235](https://github.com/gardener/machine-controller-manager-provider-gcp/pull/235)'
+  type: standard
