@@ -94,6 +94,16 @@ gardener:
 # seed:
 #   provider: gcp
 #   spec:
+#     provider:
+#       # SeedConfig overrides config.etcd.storage.parameters for this seed only
+#       providerConfig:
+#         apiVersion: gcp.provider.extensions.gardener.cloud/v1alpha1
+#         kind: SeedConfig
+#         etcd:
+#           storage:
+#             type: hyperdisk-balanced
+#             provisionedIops: 5000
+#             provisionedThroughput: 250Mi
 #     settings:
 #       topologyAwareRouting:
 #         enabled: true

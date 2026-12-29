@@ -44,6 +44,7 @@ func addKnownTypes(scheme *runtime.Scheme) error {
 		&WorkerConfig{},
 		&BackupBucketConfig{},
 		&WorkloadIdentityConfig{},
+		&SeedConfig{},
 	)
 	return nil
 }

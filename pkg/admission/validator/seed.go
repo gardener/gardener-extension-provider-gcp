@@ -62,7 +62,7 @@ func (s *seedValidator) Validate(_ context.Context, newObj, oldObj client.Object
 // validateCreate validates the Seed object upon creation.
 // It checks if immutable settings are provided and validates them to ensure they meet the required criteria.
 func (s *seedValidator) validateCreate(seed *core.Seed) field.ErrorList {
-	allErrs := field.ErrorList{}
+	allErrs := s.validateProviderConfig(seed)
 
 	if seed.Spec.Backup != nil {
 		backupPath := field.NewPath("spec", "backup")
@@ -87,7 +87,7 @@ func (s *seedValidator) validateCreate(seed *core.Seed) field.ErrorList {
 // disabling immutability once locked, and reduction of retention periods when policies are locked.
 func (s *seedValidator) validateUpdate(oldSeed, newSeed *core.Seed) field.ErrorList {
 	var (
-		allErrs                                       = field.ErrorList{}
+		allErrs                                       = s.validateProviderConfig(newSeed)
 		backupPath                                    = field.NewPath("spec", "backup")
 		providerConfigPath                            = backupPath.Child("providerConfig")
 		newBackupBucketConfig *gcp.BackupBucketConfig = nil
@@ -115,4 +115,16 @@ func (s *seedValidator) validateUpdate(oldSeed, newSeed *core.Seed) field.ErrorL
 	}
 
 	return allErrs
+}
+
+// validateProviderConfig validates the provider-specific SeedConfig in .spec.provider.providerConfig.
+func (s *seedValidator) validateProviderConfig(seed *core.Seed) field.ErrorList {
+	providerConfigPath := field.NewPath("spec", "provider", "providerConfig")
+
+	seedConfig, err := admission.DecodeSeedConfig(s.decoder, seed.Spec.Provider.ProviderConfig)
+	if err != nil {
+		return field.ErrorList{field.Invalid(providerConfigPath, rawExtensionToString(seed.Spec.Provider.ProviderConfig), fmt.Sprintf("failed to decode provider config: %s", err.Error()))}
+	}
+
+	return gcpvalidation.ValidateSeedConfig(seedConfig, providerConfigPath)
 }

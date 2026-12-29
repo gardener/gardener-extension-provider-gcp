@@ -70,3 +70,17 @@ func DecodeBackupBucketConfig(decoder runtime.Decoder, config *runtime.RawExtens
 
 	return backupBucketConfig, nil
 }
+
+// DecodeSeedConfig decodes the `SeedConfig` from the given `RawExtension`.
+func DecodeSeedConfig(decoder runtime.Decoder, config *runtime.RawExtension) (*apisgcp.SeedConfig, error) {
+	if config == nil || config.Raw == nil {
+		return nil, nil
+	}
+
+	seedConfig := &apisgcp.SeedConfig{}
+	if err := util.Decode(decoder, config.Raw, seedConfig); err != nil {
+		return nil, err
+	}
+
+	return seedConfig, nil
+}

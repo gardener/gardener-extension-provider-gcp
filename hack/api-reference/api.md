@@ -1630,6 +1630,141 @@ string
 </table>
 
 
+<h3 id="seedconfig">SeedConfig
+</h3>
+
+
+<p>
+SeedConfig contains provider-specific configuration for a Seed.
+</p>
+
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+
+<tr>
+<td>
+<code>etcd</code></br>
+<em>
+<a href="#seedetcd">SeedETCD</a>
+</em>
+</td>
+<td>
+<em>(Optional)</em>
+<p>ETCD contains configuration for the etcds of the shoot control planes running in the seed.</p>
+</td>
+</tr>
+
+</tbody>
+</table>
+
+
+<h3 id="seedetcd">SeedETCD
+</h3>
+
+
+<p>
+(<em>Appears on:</em><a href="#seedconfig">SeedConfig</a>)
+</p>
+
+<p>
+SeedETCD contains configuration for the etcds of the shoot control planes running in the seed.
+</p>
+
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+
+<tr>
+<td>
+<code>storage</code></br>
+<em>
+<a href="#seedetcdstorage">SeedETCDStorage</a>
+</em>
+</td>
+<td>
+<em>(Optional)</em>
+<p>Storage contains configuration for the StorageClass used by etcd-main.</p>
+</td>
+</tr>
+
+</tbody>
+</table>
+
+
+<h3 id="seedetcdstorage">SeedETCDStorage
+</h3>
+
+
+<p>
+(<em>Appears on:</em><a href="#seedetcd">SeedETCD</a>)
+</p>
+
+<p>
+SeedETCDStorage contains configuration for the StorageClass used by etcd-main.
+Each field overrides the corresponding parameter of the extension-wide StorageClass configuration.
+</p>
+
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+
+<tr>
+<td>
+<code>type</code></br>
+<em>
+string
+</em>
+</td>
+<td>
+<em>(Optional)</em>
+<p>Type is the GCP disk type, e.g. hyperdisk-balanced.</p>
+</td>
+</tr>
+<tr>
+<td>
+<code>provisionedIops</code></br>
+<em>
+integer
+</em>
+</td>
+<td>
+<em>(Optional)</em>
+<p>ProvisionedIops is the number of I/O operations per second provisioned for new disks.<br />Only supported by disk types with provisioned performance, e.g. hyperdisk-balanced.</p>
+</td>
+</tr>
+<tr>
+<td>
+<code>provisionedThroughput</code></br>
+<em>
+<a href="https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.33/#quantity-resource-api">Quantity</a>
+</em>
+</td>
+<td>
+<em>(Optional)</em>
+<p>ProvisionedThroughput is the throughput per second provisioned for new disks, e.g. 250Mi.<br />Only supported by disk types with provisioned performance, e.g. hyperdisk-balanced.</p>
+</td>
+</tr>
+
+</tbody>
+</table>
+
+
 <h3 id="serviceaccount">ServiceAccount
 </h3>
 

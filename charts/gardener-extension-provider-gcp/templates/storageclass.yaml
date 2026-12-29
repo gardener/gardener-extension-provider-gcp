@@ -9,8 +9,5 @@ metadata:
 allowVolumeExpansion: true
 provisioner: {{ .Values.config.etcd.storage.provisioner }}
 volumeBindingMode: {{ .Values.config.etcd.storage.volumeBindingMode }}
-parameters:
-  {{- if .Values.config.etcd.storage.parameters }}
-  {{- toYaml .Values.config.etcd.storage.parameters | nindent 2 }}
-  {{- end }}
+parameters: {{- include "etcd.storage.parameters" . | nindent 2 }}
 {{- end }}
