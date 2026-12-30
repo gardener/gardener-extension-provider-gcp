@@ -54,6 +54,9 @@ providerSpec:
   advancedMachineFeatures: {{- toYaml $machineClass.advancedMachineFeatures | nindent 4 }}
 {{- end }}
   networkInterfaces: {{- toYaml $machineClass.networkInterfaces | nindent 2 }}
+{{- if $machineClass.resourcePolicies }}
+  resourcePolicies: {{- toYaml $machineClass.resourcePolicies | nindent 2 }}
+{{- end }}
   scheduling:
     automaticRestart: {{ $machineClass.scheduling.automaticRestart }}
     onHostMaintenance: {{ $machineClass.scheduling.onHostMaintenance }}

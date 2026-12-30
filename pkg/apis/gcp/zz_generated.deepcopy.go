@@ -1017,6 +1017,11 @@ func (in *WorkerConfig) DeepCopyInto(out *WorkerConfig) {
 		*out = new(AdvancedMachineFeatures)
 		(*in).DeepCopyInto(*out)
 	}
+	if in.ResourcePolicies != nil {
+		in, out := &in.ResourcePolicies, &out.ResourcePolicies
+		*out = make([]string, len(*in))
+		copy(*out, *in)
+	}
 	return
 }
 

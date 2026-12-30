@@ -1213,6 +1213,7 @@ func autoConvert_v1alpha1_WorkerConfig_To_gcp_WorkerConfig(in *WorkerConfig, out
 	out.ServiceAccount = (*gcp.ServiceAccount)(unsafe.Pointer(in.ServiceAccount))
 	out.NodeTemplate = (*extensionsv1alpha1.NodeTemplate)(unsafe.Pointer(in.NodeTemplate))
 	out.AdvancedMachineFeatures = (*gcp.AdvancedMachineFeatures)(unsafe.Pointer(in.AdvancedMachineFeatures))
+	out.ResourcePolicies = *(*[]string)(unsafe.Pointer(&in.ResourcePolicies))
 	return nil
 }
 
@@ -1230,6 +1231,7 @@ func autoConvert_gcp_WorkerConfig_To_v1alpha1_WorkerConfig(in *gcp.WorkerConfig,
 	out.ServiceAccount = (*ServiceAccount)(unsafe.Pointer(in.ServiceAccount))
 	out.NodeTemplate = (*extensionsv1alpha1.NodeTemplate)(unsafe.Pointer(in.NodeTemplate))
 	out.AdvancedMachineFeatures = (*AdvancedMachineFeatures)(unsafe.Pointer(in.AdvancedMachineFeatures))
+	out.ResourcePolicies = *(*[]string)(unsafe.Pointer(&in.ResourcePolicies))
 	return nil
 }
 

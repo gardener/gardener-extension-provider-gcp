@@ -119,5 +119,7 @@ spec:
   #       memory: 50Gi
   #   advancedMachineFeatures:
   #     enableNestedVirtualization: true
+  #   resourcePolicies:
+  #   - my-compact-placement-policy
     zones:
     - europe-west1-b

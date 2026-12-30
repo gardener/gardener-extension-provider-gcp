@@ -453,6 +453,17 @@ The worker configuration contains:
 
   **Note**: A rolling update of the worker group is triggered when `enableNestedVirtualization` is changed.
 
+* Optional `resourcePolicies` to attach existing GCE resource policies to the VMs, e.g. a [compact placement policy](https://cloud.google.com/compute/docs/instances/use-compact-placement-policies) to place latency-sensitive VMs physically close to each other.
+  Each entry is either the name of a policy in the shoot's project and region, or a URL of the form `projects/<project>/regions/<region>/resourcePolicies/<name>`.
+
+  **Note**:
+  * The policies must exist beforehand in the shoot's region; Gardener neither creates nor deletes them.
+  * A rolling update of the worker group is triggered when `resourcePolicies` are changed.
+  * GCE allows only one placement policy per VM, and compact placement policies only support [certain machine series](https://cloud.google.com/compute/docs/instances/placement-policies-overview).
+  * Compact placement policies place VMs within one zone, so prefer worker pools with a single zone. The policy's maximum number of VMs must cover the pool's `maximum` plus `maxSurge`.
+  * Compact placement policies with a max distance of `1` or `2` require the host maintenance policy `TERMINATE`, which is only used for machine types that don't support live migration. With other machine types, VM creation fails for such policies.
+  * With a max distance set, VM creation can fail if GCE lacks capacity close enough to the other VMs.
+
 * The `.nodeTemplate` is used to specify resource information of the machine during runtime. This then helps in Scale-from-Zero.
     Some points to note for this field:
     - Currently only cpu, gpu and memory are configurable.

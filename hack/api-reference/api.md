@@ -2149,6 +2149,18 @@ string
 <p>AdvancedMachineFeatures contains settings for advanced machine features.</p>
 </td>
 </tr>
+<tr>
+<td>
+<code>resourcePolicies</code></br>
+<em>
+string array
+</em>
+</td>
+<td>
+<em>(Optional)</em>
+<p>ResourcePolicies are existing GCE resource policies, e.g. a compact placement policy, to attach to the VMs.<br />Each entry is either a policy name in the shoot's project and region, or a resource policy URL.<br />The policies are not managed by Gardener and must exist in the shoot's region.</p>
+</td>
+</tr>
 
 </tbody>
 </table>

@@ -6,6 +6,7 @@ package validation
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/gardener/gardener/pkg/apis/core"
@@ -23,6 +24,11 @@ import (
 
 var (
 	validVolumeLocalSSDInterfacesTypes = sets.New("NVME", "SCSI")
+
+	// resourcePolicyNameRegex matches a GCE resource name (RFC 1035).
+	resourcePolicyNameRegex = regexp.MustCompile(`^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$`)
+	// resourcePolicyURLRegex matches a full or partial resource policy URL.
+	resourcePolicyURLRegex = regexp.MustCompile(`^(https://www\.googleapis\.com/compute/v1/)?projects/[^/]+/regions/[^/]+/resourcePolicies/[a-z]([-a-z0-9]{0,61}[a-z0-9])?$`)
 )
 
 // ValidateWorkerConfig validates a WorkerConfig object.
@@ -56,6 +62,29 @@ func ValidateWorkerConfig(workerConfig apisgcp.WorkerConfig, dataVolumes []core.
 
 	if workerConfig.MinCpuPlatform != nil {
 		allErrs = append(allErrs, validateMinCPUsPlatform(*workerConfig.MinCpuPlatform, fldPath.Child("minCpuPlatform"))...)
+	}
+
+	allErrs = append(allErrs, validateResourcePolicies(workerConfig.ResourcePolicies, fldPath.Child("resourcePolicies"))...)
+
+	return allErrs
+}
+
+func validateResourcePolicies(policies []string, fldPath *field.Path) field.ErrorList {
+	allErrs := field.ErrorList{}
+
+	seen := sets.New[string]()
+	for i, policy := range policies {
+		idxPath := fldPath.Index(i)
+
+		if seen.Has(policy) {
+			allErrs = append(allErrs, field.Duplicate(idxPath, policy))
+			continue
+		}
+		seen.Insert(policy)
+
+		if !resourcePolicyNameRegex.MatchString(policy) && !resourcePolicyURLRegex.MatchString(policy) {
+			allErrs = append(allErrs, field.Invalid(idxPath, policy, "must be a resource policy name or a URL of the form [https://www.googleapis.com/compute/v1/]projects/<project>/regions/<region>/resourcePolicies/<name>"))
+		}
 	}
 
 	return allErrs

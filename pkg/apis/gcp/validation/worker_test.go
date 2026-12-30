@@ -862,3 +862,32 @@ func copyWorkers(workers []core.Worker) []core.Worker {
 	}
 	return cp
 }
+
+var _ = Describe("#ValidateWorkerConfig resourcePolicies", func() {
+	fldPath := field.NewPath("providerConfig")
+
+	It("should allow valid resource policy names and URLs", func() {
+		workerConfig := apisgcp.WorkerConfig{ResourcePolicies: []string{
+			"my-compact-policy",
+			"projects/my-project/regions/europe-west1/resourcePolicies/other-policy",
+			"https://www.googleapis.com/compute/v1/projects/my-project/regions/europe-west1/resourcePolicies/full-policy",
+		}}
+
+		Expect(ValidateWorkerConfig(workerConfig, nil, nil, fldPath)).To(BeEmpty())
+	})
+
+	DescribeTable("should forbid invalid resource policies",
+		func(policies []string, errType field.ErrorType, errField string) {
+			workerConfig := apisgcp.WorkerConfig{ResourcePolicies: policies}
+
+			Expect(ValidateWorkerConfig(workerConfig, nil, nil, fldPath)).To(ConsistOf(PointTo(MatchFields(IgnoreExtras, Fields{
+				"Type":  Equal(errType),
+				"Field": Equal(errField),
+			}))))
+		},
+		Entry("empty entry", []string{""}, field.ErrorTypeInvalid, "providerConfig.resourcePolicies[0]"),
+		Entry("invalid name", []string{"My_Policy"}, field.ErrorTypeInvalid, "providerConfig.resourcePolicies[0]"),
+		Entry("URL to another resource type", []string{"projects/my-project/regions/europe-west1/subnetworks/my-subnet"}, field.ErrorTypeInvalid, "providerConfig.resourcePolicies[0]"),
+		Entry("duplicate entry", []string{"my-compact-policy", "my-compact-policy"}, field.ErrorTypeDuplicate, "providerConfig.resourcePolicies[1]"),
+	)
+})
