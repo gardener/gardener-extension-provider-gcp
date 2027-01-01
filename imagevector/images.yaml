@@ -111,7 +111,7 @@ images:
 - name: csi-driver-filestore
   sourceRepository: github.com/kubernetes-sigs/gcp-filestore-csi-driver
   repository: registry.k8s.io/cloud-provider-gcp/gcp-filestore-csi-driver
-  tag: v1.14.4
+  tag: v1.14.5
   labels:
   - name: gardener.cloud/cve-categorisation
     value:
@@ -254,7 +254,7 @@ images:
 - name: machine-controller-manager-provider-gcp
   sourceRepository: github.com/gardener/machine-controller-manager-provider-gcp
   repository: europe-docker.pkg.dev/gardener-project/releases/gardener/machine-controller-manager-provider-gcp
-  tag: v0.29.1
+  tag: v0.30.0
   labels:
   - name: gardener.cloud/cve-categorisation
     value:
