@@ -39,6 +39,9 @@ Make sure to [enable the Google Identity and Access Management (IAM) API](https:
 - Service Account User
 - Compute Admin
 
+> [!TIP]
+> These roles grant broad permissions, for example `roles/compute.admin` and `roles/iam.serviceAccountUser` on the whole project. For least-privilege custom roles and the reasons behind each permission, see [Least-privilege IAM permissions](iam-permissions.md).
+
 Create a [JSON Service Account key](https://cloud.google.com/iam/docs/creating-managing-service-account-keys#creating_service_account_keys) for the Service Account.
 Provide it in the `Secret` (base64 encoded for field `serviceaccount.json`), that is being referenced by the `SecretBinding` in the Shoot cluster configuration.
 
@@ -348,7 +351,7 @@ The following parameters are supported per disk type:
 
 Furthermore, the `storage.csiFilestore.enabled` field can be set to `true` to
 enable the [GCP Filestore CSI driver](https://cloud.google.com/filestore/docs/csi-driver).
-Additionally, you have to make sure that your IAM user has the permission `roles/file.editor` and
+Additionally, you have to make sure that your IAM user has the permission `roles/file.editor` (or the [least-privilege Filestore role](iam-permissions.md#filestore)) and
 that the filestore API is enabled in your GCP project.
 
 ## WorkerConfig
