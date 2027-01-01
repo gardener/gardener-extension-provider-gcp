@@ -105,6 +105,12 @@ func getCredentialsConfigFromSecret(secret *corev1.Secret) (*CredentialsConfig, 
 		if err != nil {
 			return nil, fmt.Errorf("could not get credentials config from %q field: %w", ServiceAccountJSONField, err)
 		}
+		// The service account field must only contain static service account keys. Enforce this here as well and do not
+		// solely rely on admission, since the raw content is mounted into control plane components as application
+		// default credentials, which would otherwise honor arbitrary external account configurations.
+		if credentialsConfig.Type != ServiceAccountCredentialType {
+			return nil, fmt.Errorf("unsupported credential type %q in %q field, only %q is allowed", credentialsConfig.Type, ServiceAccountJSONField, ServiceAccountCredentialType)
+		}
 		if credentialsConfig.ProjectID == "" {
 			credentialsConfig.ProjectID = string(secretData[ProjectIDField])
 		}

@@ -117,7 +117,7 @@ var _ = Describe("ValuesProvider", func() {
 			},
 			Type: corev1.SecretTypeOpaque,
 			Data: map[string][]byte{
-				gcp.ServiceAccountJSONField: []byte(`{"project_id":"` + projectID + `"}`),
+				gcp.ServiceAccountJSONField: []byte(`{"type":"service_account","project_id":"` + projectID + `"}`),
 			},
 		}
 
