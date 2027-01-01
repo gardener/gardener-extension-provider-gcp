@@ -18,7 +18,7 @@ var (
 	// GpuAcceleratorTypeRegex matches e.g. nvidia-tesla-p100
 	GpuAcceleratorTypeRegex = `^[a-z0-9\-]+$`
 	// MinCPUsPlatformRegex matches e.g. "Intel Haswell" or "Intel Sandy Bridge"
-	MinCPUsPlatformRegex = `^[A-Za-z0-9\s]+$`
+	MinCPUsPlatformRegex = `^[A-Za-z0-9 ]+$`
 	// VolumeSourceImageRegex matches e.g. family/debian-9 or projects/debian-cloud/global/images/family/debian-9
 	VolumeSourceImageRegex = `^[a-z0-9\-/]+$`
 	// VolumeKmsKeyNameRegex matches e.g. projects/projectId/locations/<zoneName>/keyRings/<keyRingName>/cryptoKeys/alpha
