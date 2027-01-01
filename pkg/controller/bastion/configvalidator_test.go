@@ -46,7 +46,7 @@ var _ = Describe("ConfigValidator", func() {
 		bastion          *extensionsv1alpha1.Bastion
 		cluster          *extensions.Cluster
 		secretBinding    *corev1beta1.SecretBinding
-		worker           *extensionsv1alpha1.Worker
+		infrastructure   *extensionsv1alpha1.Infrastructure
 	)
 
 	BeforeEach(func() {
@@ -84,10 +84,12 @@ var _ = Describe("ConfigValidator", func() {
 			},
 		}
 
-		worker = &extensionsv1alpha1.Worker{
-			Spec: extensionsv1alpha1.WorkerSpec{
-				InfrastructureProviderStatus: &runtime.RawExtension{
-					Raw: encode(infraStatus),
+		infrastructure = &extensionsv1alpha1.Infrastructure{
+			Status: extensionsv1alpha1.InfrastructureStatus{
+				DefaultStatus: extensionsv1alpha1.DefaultStatus{
+					ProviderStatus: &runtime.RawExtension{
+						Raw: encode(infraStatus),
+					},
 				},
 			},
 		}
@@ -100,11 +102,11 @@ var _ = Describe("ConfigValidator", func() {
 			scheme := runtime.NewScheme()
 			Expect(extensionsv1alpha1.AddToScheme(scheme)).To(Succeed())
 
-			workerObj := worker.DeepCopy()
-			workerObj.Name = cluster.Shoot.Name
-			workerObj.Namespace = cluster.ObjectMeta.Name
+			infrastructureObj := infrastructure.DeepCopy()
+			infrastructureObj.Name = cluster.Shoot.Name
+			infrastructureObj.Namespace = cluster.ObjectMeta.Name
 
-			c := fakeclient.NewClientBuilder().WithScheme(scheme).WithObjects(workerObj).Build()
+			c := fakeclient.NewClientBuilder().WithScheme(scheme).WithObjects(infrastructureObj).Build()
 			mgr = &test.FakeManager{Client: c}
 			cv = NewConfigValidator(mgr, logger, gcpClientFactory)
 
