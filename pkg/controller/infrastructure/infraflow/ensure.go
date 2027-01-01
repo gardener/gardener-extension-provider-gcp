@@ -714,18 +714,7 @@ func (fctx *FlowContext) ensureKubernetesRoutesDeleted(ctx context.Context) erro
 	log := shared.LogFromContext(ctx)
 	vpcName := fctx.vpcNameFromConfig()
 
-	routes, err := fctx.computeClient.ListRoutes(ctx, client.RouteListOpts{
-		Filter: fmt.Sprintf(`network eq ".*(%s).*"`, vpcName),
-		ClientFilter: func(route *compute.Route) bool {
-			if strings.HasPrefix(route.Name, ShootPrefix) && strings.HasSuffix(route.Network, vpcName) {
-				urlParts := strings.Split(route.NextHopInstance, "/")
-				if strings.HasPrefix(urlParts[len(urlParts)-1], fctx.clusterName) {
-					return true
-				}
-			}
-			return false
-		},
-	})
+	routes, err := ListKubernetesRoutes(ctx, fctx.computeClient, vpcName, fctx.clusterName)
 	if err != nil {
 		return err
 	}
