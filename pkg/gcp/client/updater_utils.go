@@ -2,21 +2,24 @@ package client
 
 import (
 	"reflect"
-	"slices"
 )
 
-// isEquivalent return whether two slices are equivalent using reflect.DeepEqual
-//
-// Equivalent in this context means they contain the same elements, not necessarily in the same order.
-// In essence, this is set equality using DeepEqual.
+// isEquivalent returns whether two slices contain the same elements with the same multiplicities, regardless of order.
+// Elements are compared using reflect.DeepEqual.
 func isEquivalent[T any](s1, s2 []T) bool {
 	if len(s1) != len(s2) {
 		return false
 	}
+	matched := make([]bool, len(s2))
+outer:
 	for _, v := range s1 {
-		if !slices.ContainsFunc(s2, func(e T) bool { return reflect.DeepEqual(v, e) }) {
-			return false
+		for i, e := range s2 {
+			if !matched[i] && reflect.DeepEqual(v, e) {
+				matched[i] = true
+				continue outer
+			}
 		}
+		return false
 	}
 	return true
 }
