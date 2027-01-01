@@ -53,6 +53,12 @@ type WorkerConfig struct {
 	// AdvancedMachineFeatures contains settings for advanced machine features.
 	// +optional
 	AdvancedMachineFeatures *AdvancedMachineFeatures `json:"advancedMachineFeatures,omitempty"`
+
+	// ResourcePolicies are existing GCE resource policies, e.g. a compact placement policy, to attach to the VMs.
+	// Each entry is either a policy name in the shoot's project and region, or a resource policy URL.
+	// The policies are not managed by Gardener and must exist in the shoot's region.
+	// +optional
+	ResourcePolicies []string `json:"resourcePolicies,omitempty"`
 }
 
 // AdvancedMachineFeatures contains advanced configuration for GCP VM instances.

@@ -348,6 +348,10 @@ func (w *WorkerDelegate) generateMachineConfig(ctx context.Context) error {
 					"enableNestedVirtualization": *workerConfig.AdvancedMachineFeatures.EnableNestedVirtualization,
 				}
 			}
+
+			if len(workerConfig.ResourcePolicies) > 0 {
+				machineClassSpec["resourcePolicies"] = workerConfig.ResourcePolicies
+			}
 			var nodeTemplate *v1alpha1.NodeTemplate
 			if pool.NodeTemplate != nil {
 				nodeTemplate = pool.NodeTemplate.DeepCopy()
@@ -684,6 +688,10 @@ func hashDataForWorkerConfig(workerConfig *apisgcp.WorkerConfig) (hashData []str
 
 	if workerConfig.AdvancedMachineFeatures != nil && workerConfig.AdvancedMachineFeatures.EnableNestedVirtualization != nil {
 		hashData = append(hashData, "enableNestedVirtualization="+strconv.FormatBool(*workerConfig.AdvancedMachineFeatures.EnableNestedVirtualization))
+	}
+
+	for _, policy := range workerConfig.ResourcePolicies {
+		hashData = append(hashData, "resourcePolicy="+policy)
 	}
 
 	if workerConfig.ServiceAccount != nil {
