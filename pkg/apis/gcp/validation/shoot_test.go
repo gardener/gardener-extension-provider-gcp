@@ -5,7 +5,11 @@
 package validation_test
 
 import (
+	"fmt"
+
 	"github.com/gardener/gardener/pkg/apis/core"
+	gardencorev1beta1 "github.com/gardener/gardener/pkg/apis/core/v1beta1"
+	gutil "github.com/gardener/gardener/pkg/utils/gardener"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	. "github.com/onsi/gomega/gstruct"
@@ -14,6 +18,7 @@ import (
 	"k8s.io/utils/ptr"
 
 	. "github.com/gardener/gardener-extension-provider-gcp/pkg/apis/gcp/validation"
+	gcpworker "github.com/gardener/gardener-extension-provider-gcp/pkg/controller/worker"
 )
 
 var _ = Describe("Shoot validation", func() {
@@ -136,6 +141,121 @@ var _ = Describe("Shoot validation", func() {
 				PointTo(MatchFields(IgnoreExtras, Fields{
 					"Type":  Equal(field.ErrorTypeRequired),
 					"Field": Equal("workers[0].zones"),
+				})),
+			))
+		})
+	})
+
+	Describe("#ValidateWorkers label and data volume limits", func() {
+		newWorker := func(name string, dataVolumeCount int, zones ...string) core.Worker {
+			w := core.Worker{
+				Name:   name,
+				Labels: map[string]string{},
+				Volume: &core.Volume{
+					Type:       ptr.To("some-type"),
+					VolumeSize: "40Gi",
+				},
+				Zones: zones,
+			}
+			for i := range dataVolumeCount {
+				w.DataVolumes = append(w.DataVolumes, core.DataVolume{Name: fmt.Sprintf("dv%d", i), VolumeSize: "10Gi"})
+			}
+			return w
+		}
+
+		addLabels := func(w *core.Worker, count int) {
+			for i := range count {
+				w.Labels[fmt.Sprintf("label%d", i)] = "value"
+			}
+		}
+
+		// reservedLabels returns the number of GCP labels the worker pool gets without user-specified labels,
+		// i.e. the node labels managed by Gardener plus the labels added by the GCP extension.
+		reservedLabels := func(w core.Worker) int {
+			w.Labels = nil
+			v1beta1Worker := &gardencorev1beta1.Worker{}
+			Expect(gardencorev1beta1.Convert_core_Worker_To_v1beta1_Worker(&w, v1beta1Worker, nil)).To(Succeed())
+			return gcpworker.CountGCPLabels(gutil.NodeLabelsForWorkerPool(*v1beta1Worker, false, "", ""))
+		}
+
+		// newMaxWorker returns a worker pool with the maximum number of user-specified labels and data volumes.
+		newMaxWorker := func(name string, zones ...string) core.Worker {
+			w := newWorker(name, gcpworker.MaxDataVolumes, zones...)
+			addLabels(&w, gcpworker.MaxGCPLabels-reservedLabels(w))
+			return w
+		}
+
+		It("should allow the maximum number of labels and data volumes", func() {
+			workers := []core.Worker{newMaxWorker("foo", "zone1")}
+
+			Expect(ValidateWorkers(workers, field.NewPath("workers"))).To(BeEmpty())
+		})
+
+		It("should not count labels which collapse to the same GCP label twice", func() {
+			w := newMaxWorker("foo", "zone1")
+			w.Labels["LABEL0"] = "value"
+			w.Labels["1label1"] = "value"
+			w.Labels["name"] = "value"
+			w.Labels["Worker.Gardener.Cloud/Pool"] = "value"
+
+			Expect(ValidateWorkers([]core.Worker{w}, field.NewPath("workers"))).To(BeEmpty())
+		})
+
+		It("should count the node labels added by Gardener for container runtimes", func() {
+			w := newMaxWorker("foo", "zone1")
+			reservedWithoutCRI := reservedLabels(w)
+			w.CRI = &core.CRI{Name: core.CRINameContainerD, ContainerRuntimes: []core.ContainerRuntime{{Type: "gvisor"}}}
+			additionalLabels := reservedLabels(w) - reservedWithoutCRI
+			Expect(additionalLabels).To(BeNumerically(">", 0))
+
+			Expect(ValidateWorkers([]core.Worker{w}, field.NewPath("workers"))).To(ConsistOf(
+				PointTo(MatchFields(IgnoreExtras, Fields{
+					"Type":   Equal(field.ErrorTypeForbidden),
+					"Field":  Equal("workers[0].labels"),
+					"Detail": ContainSubstring(fmt.Sprintf("would get %d GCP labels, but GCP allows at most 64", gcpworker.MaxGCPLabels+additionalLabels)),
+				})),
+			))
+		})
+
+		It("should forbid too many labels and data volumes", func() {
+			w := newWorker("foo", gcpworker.MaxDataVolumes+1, "zone1")
+			addLabels(&w, gcpworker.MaxGCPLabels-reservedLabels(w)+1)
+
+			Expect(ValidateWorkers([]core.Worker{w}, field.NewPath("workers"))).To(ConsistOf(
+				PointTo(MatchFields(IgnoreExtras, Fields{
+					"Type":   Equal(field.ErrorTypeForbidden),
+					"Field":  Equal("workers[0].labels"),
+					"Detail": ContainSubstring("would get 65 GCP labels, but GCP allows at most 64"),
+				})),
+				PointTo(MatchFields(IgnoreExtras, Fields{
+					"Type":   Equal(field.ErrorTypeForbidden),
+					"Field":  Equal("workers[0].dataVolumes"),
+					"Detail": ContainSubstring("at most 127 data volumes are allowed per worker pool"),
+				})),
+			))
+		})
+
+		It("should allow four maximum-sized worker pools in three zones", func() {
+			var workers []core.Worker
+			for i := range 4 {
+				workers = append(workers, newMaxWorker(fmt.Sprintf("pool%d", i), "zone1", "zone2", "zone3"))
+			}
+
+			Expect(ValidateWorkers(workers, field.NewPath("workers"))).To(BeEmpty())
+		})
+
+		It("should forbid worker pools which together render too many label copies", func() {
+			var workers []core.Worker
+			for i := range 5 {
+				workers = append(workers, newMaxWorker(fmt.Sprintf("pool%d", i), "zone1", "zone2", "zone3"))
+			}
+
+			// 5 pools × 64 labels × (128 disks + 1) × 3 zones
+			Expect(ValidateWorkers(workers, field.NewPath("workers"))).To(ConsistOf(
+				PointTo(MatchFields(IgnoreExtras, Fields{
+					"Type":   Equal(field.ErrorTypeForbidden),
+					"Field":  Equal("workers"),
+					"Detail": ContainSubstring("123840 label copies, at most 100000 allowed"),
 				})),
 			))
 		})
