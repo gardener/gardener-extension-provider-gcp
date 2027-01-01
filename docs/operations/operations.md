@@ -203,8 +203,8 @@ spec:
 
 ## `Seed` resource
 
-This provider extension does not support any provider configuration for the `Seed`'s `.spec.provider.providerConfig` field.
-However, it supports to managing of backup infrastructure, i.e., you can specify a configuration for the `.spec.backup` field.
+This provider extension supports an optional `SeedConfig` in the `Seed`'s `.spec.provider.providerConfig` field, see [etcd StorageClass parameters](#etcd-storageclass-parameters).
+It also supports managing of backup infrastructure, i.e., you can specify a configuration for the `.spec.backup` field.
 
 ### Backup configuration
 
@@ -242,6 +242,47 @@ An example of the referenced secret containing the credentials for the GCP Cloud
 #### Permissions for GCP Cloud Storage
 
 Please make sure the service account associated with the provided credentials has the IAM role [Storage Admin](https://cloud.google.com/storage/docs/access-control/iam-roles) granted at the project level. This grants the `resourcemanager.projects.get` permission required by the `ProjectNumber` lookup; alternatively, a separate IAM role that includes this permission may be used. The [Cloud Resource Manager API](https://cloud.google.com/resource-manager/docs/cloud-resource-manager-api) must also be enabled for the project.
+
+### etcd StorageClass parameters
+
+The extension deploys the StorageClass used by the `etcd-main` instances of the shoot control planes (`config.etcd.storage` in the extension's Helm values, `pd-ssd` by default) to every `gcp` seed.
+Some seeds cannot use the default disk type, e.g. seeds running on machine families such as N4 or C4, which do not support `pd-ssd` and require `hyperdisk-balanced`.
+For such seeds, the StorageClass parameters can be overridden with a `SeedConfig`:
+
+```yaml
+apiVersion: core.gardener.cloud/v1beta1
+kind: Seed
+metadata:
+  name: my-seed
+spec:
+  provider:
+    type: gcp
+    providerConfig:
+      apiVersion: gcp.provider.extensions.gardener.cloud/v1alpha1
+      kind: SeedConfig
+      etcd:
+        storage:
+          type: hyperdisk-balanced
+          provisionedIops: 5000
+          provisionedThroughput: 250Mi
+```
+
+| Field | StorageClass parameter | Notes |
+|---|---|---|
+| `etcd.storage.type` | `type` | GCP disk type, e.g. `hyperdisk-balanced` |
+| `etcd.storage.provisionedIops` | `provisioned-iops-on-create` | I/O operations per second, e.g. `5000` |
+| `etcd.storage.provisionedThroughput` | `provisioned-throughput-on-create` | Throughput per second as quantity, e.g. `250Mi`; must be at least `1Mi` |
+
+All fields are optional; unset fields keep the extension-wide value, and the StorageClass name stays the same.
+`provisionedIops` and `provisionedThroughput` are only supported by disk types with provisioned performance (e.g. `hyperdisk-balanced`) and are rejected for `pd-standard`, `pd-balanced`, and `pd-ssd`.
+They also require `type` to be set explicitly, because the extension-wide default type (`pd-ssd`) does not support them.
+If they are not set, GCP applies the disk type's defaults; see the [GCP Hyperdisk documentation](https://cloud.google.com/compute/docs/disks/hyperdisks) for valid values.
+
+Changing the `SeedConfig` on an existing seed recreates the StorageClass, but existing etcd volumes keep their disk settings; only newly provisioned volumes use the new values.
+
+> [!NOTE]
+> The `SeedConfig` only affects `etcd-main`. Other volumes in the seed, e.g. of `etcd-events`, use the seed cluster's default StorageClass.
+> For seeds that are shoots managed by Gardener, the default StorageClass can be changed in the `ControlPlaneConfig` of the seed's shoot, e.g. `storage.defaultStorageClass: gce-sc-hd-balanced` together with `storage.hyperDiskBalanced.enabled: true`.
 
 ### Rolling Update Triggers
 

@@ -157,6 +157,43 @@ var _ = Describe("Seed Validator", func() {
 			})
 		})
 
+		Context("Provider config", func() {
+			seedWithProviderConfig := func(raw string) *gardencore.Seed {
+				return &gardencore.Seed{
+					Spec: gardencore.SeedSpec{
+						Provider: gardencore.SeedProvider{
+							ProviderConfig: &runtime.RawExtension{Raw: []byte(raw)},
+						},
+					},
+				}
+			}
+
+			It("should succeed when provider config is unset", func() {
+				Expect(seedValidator.Validate(ctx, &gardencore.Seed{}, nil)).To(Succeed())
+			})
+
+			It("should succeed to create seed with valid etcd storage config", func() {
+				seed := seedWithProviderConfig(`{"apiVersion": "gcp.provider.extensions.gardener.cloud/v1alpha1", "kind": "SeedConfig", "etcd": {"storage": {"type": "hyperdisk-balanced", "provisionedIops": 5000, "provisionedThroughput": "250Mi"}}}`)
+				Expect(seedValidator.Validate(ctx, seed, nil)).To(Succeed())
+			})
+
+			It("should fail to create seed when provider config cannot be decoded", func() {
+				seed := seedWithProviderConfig(`{"apiVersion": "gcp.provider.extensions.gardener.cloud/v1alpha1", "kind": "SeedConfig", "unknown": true}`)
+				Expect(seedValidator.Validate(ctx, seed, nil)).To(MatchError(ContainSubstring("spec.provider.providerConfig: Invalid value")))
+			})
+
+			It("should fail to create seed when throughput has no unit", func() {
+				seed := seedWithProviderConfig(`{"apiVersion": "gcp.provider.extensions.gardener.cloud/v1alpha1", "kind": "SeedConfig", "etcd": {"storage": {"type": "hyperdisk-balanced", "provisionedThroughput": "250"}}}`)
+				Expect(seedValidator.Validate(ctx, seed, nil)).To(MatchError(ContainSubstring("spec.provider.providerConfig.etcd.storage.provisionedThroughput")))
+			})
+
+			It("should fail to update seed with invalid etcd storage config", func() {
+				oldSeed := &gardencore.Seed{}
+				newSeed := seedWithProviderConfig(`{"apiVersion": "gcp.provider.extensions.gardener.cloud/v1alpha1", "kind": "SeedConfig", "etcd": {"storage": {"type": "pd-ssd", "provisionedIops": 5000}}}`)
+				Expect(seedValidator.Validate(ctx, newSeed, oldSeed)).To(MatchError(ContainSubstring("spec.provider.providerConfig.etcd.storage.provisionedIops: Forbidden")))
+			})
+		})
+
 		Context("Update", func() {
 			It("should succeed when seed had empty backup config but is now updated with valid providerConfig", func() {
 				seed := &gardencore.Seed{
